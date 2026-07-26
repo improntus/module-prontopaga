@@ -71,10 +71,7 @@ $transaction = $viewModel->getTransactionData();
 <script type="text/x-magento-init">
     {
         "*": {
-            "Improntus_ProntoPaga/js/beautify" : {
-                "request-body": <?= /* @noEscape */ $transaction->getRequestBody() ?>,
-                "request-response": <?= /* @noEscape */ $transaction->getRequestResponse() ?>
-            }
+            "Improntus_ProntoPaga/js/beautify": {}
         }
     }
 </script>

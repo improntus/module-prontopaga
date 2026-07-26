@@ -1,4 +1,8 @@
 <?php
+/**
+ * @author Improntus Dev Team
+ * @copyright Copyright (c) 2026 Improntus (https://www.improntus.com/)
+ */
 
 namespace Improntus\ProntoPaga\Model;
 
@@ -100,19 +104,21 @@ class Callback implements CallbackInterface
         $ref = $this->request->getParam('ref');
         $ref = $this->prontoPagaHelper->decrypt($ref, true);
 
-        $this->prontoPagaHelper->log([
-            'type' => 'info',
-            'message' => __(
-                'Callback params %1',
-                $this->prontoPaga->json->serialize($bodyParams)
-            ), 'method' => __METHOD__
-        ]);
+        if ($this->prontoPagaHelper->isDebugEnabled()) {
+            $this->prontoPagaHelper->log([
+                'type' => 'info',
+                'message' => __(
+                    'Callback params %1',
+                    $this->prontoPaga->json->serialize($this->prontoPagaHelper->maskPii($bodyParams))
+                ), 'method' => __METHOD__
+            ]);
+        }
 
         /** @var Order $order */
         $order = $this->getOrder($bodyParams['order']);
 
         if (!$this->prontoPagaHelper->validateSing($bodyParams)) {
-            $this->prontoPaga->persistTransaction($order, ['body' => $bodyParams], 'pending');
+            // A4 - do NOT persist an unauthenticated (attacker-controlled) body.
             $this->prontoPagaHelper->log(['type' => 'warning', 'message' => 'Unrecognized request.', 'method' => __METHOD__]);
             return false;
         }
@@ -137,7 +143,7 @@ class Callback implements CallbackInterface
                 $this->prontoPagaHelper->log(['type' => 'error', 'message' => self::STATUS_CREATED, 'method' => __METHOD__]);
                 break;
             case self::STATUS_SUCCESS:
-                $this->successProcess($order, $transactionId);
+                $this->successProcess($order, $transactionId, $bodyParams);
                 break;
             case self::STATUS_CANCELED:
                 $this->cancelProcess($order, self::STATUS_CANCELED);
@@ -171,13 +177,15 @@ class Callback implements CallbackInterface
     /**
      *
      * @param \Magento\Sales\Model\Order $order
+     * @param string $transactionId
+     * @param array $bodyParams Signed callback body used to reconcile the amount before invoicing
      * @return bool
      */
-    private function successProcess($order, $transactionId): bool
+    private function successProcess($order, $transactionId, array $bodyParams = []): bool
     {
         try {
             $this->prontoPaga->addSuccessToStatusHistory($order, ProntoPagaHelper::ORIGIN_CALLBACK);
-            $this->prontoPaga->invoice($order, $transactionId);
+            $this->prontoPaga->invoice($order, $transactionId, $bodyParams);
         } catch (\Exception $e) {
             $this->prontoPagaHelper->log(['type' => 'error', 'message' => $e->getMessage(), 'method' => __METHOD__]);
             new \Magento\Framework\Webapi\Exception(__('Order could not be invoiced.'));

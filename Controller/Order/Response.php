@@ -1,4 +1,8 @@
 <?php
+/**
+ * @author Improntus Dev Team
+ * @copyright Copyright (c) 2026 Improntus (https://www.improntus.com/)
+ */
 
 namespace Improntus\ProntoPaga\Controller\Order;
 
@@ -77,7 +81,13 @@ class Response implements ActionInterface
         try {
             $resultRedirect = $this->redirectFactory->create();
             $result = $this->request->getParams();
-            $this->prontoPagaHelper->log(['type' => 'info', 'message' => $this->prontoPaga->json->serialize($result), 'method' => __METHOD__]);
+            if ($this->prontoPagaHelper->isDebugEnabled()) {
+                $this->prontoPagaHelper->log([
+                    'type' => 'info',
+                    'message' => $this->prontoPaga->json->serialize($this->prontoPagaHelper->maskPii($result)),
+                    'method' => __METHOD__
+                ]);
+            }
 
             if (!$result) {
                 $this->checkoutSession->setErrorMessage(self::ERROR_MESSAGE);
@@ -116,9 +126,9 @@ class Response implements ActionInterface
      * @param \Magento\Sales\Model\Order $order
      * @return void
      */
-    private function confirmationPayment($order, $transactionId = null)
+    private function confirmationPayment($order, $transactionId = null, array $pspData = [])
     {
-        $this->prontoPaga->invoice($order, $transactionId);
+        $this->prontoPaga->invoice($order, $transactionId, $pspData);
         return self::SUCCESS_PATH;
     }
 
@@ -172,8 +182,8 @@ class Response implements ActionInterface
                 $path = $this->rejectedPayment($order, $status);
             } elseif ($status === ProntoPagaHelper::STATUS_SUCCESS) {
                 $this->approvedPayment($order);
-                $path = $this->confirmationPayment($order, $decodeResponse['uid']);
-                $this->prontoPaga->invoice($order, $transaction->getTransactionId());
+                $path = $this->confirmationPayment($order, $decodeResponse['uid'], $decodeResponse);
+                $this->prontoPaga->invoice($order, $transaction->getTransactionId(), $decodeResponse);
             }
 
             $this->prontoPaga->persistTransaction($order, $response, $status);

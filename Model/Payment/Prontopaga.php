@@ -1,4 +1,8 @@
 <?php
+/**
+ * @author Improntus Dev Team
+ * @copyright Copyright (c) 2026 Improntus (https://www.improntus.com/)
+ */
 
 declare(strict_types=1);
 
@@ -169,7 +173,9 @@ class Prontopaga
         return [
             'currency' => $this->prontoPagaHelper->getCurrency($order->getStore()->getId()),
             'country' => $this->prontoPagaHelper->getCountryCode(),
-            'amount' => round((int)$order->getGrandTotal(), 0),
+            // Cast to float BEFORE rounding; casting to int first truncates decimals
+            // (e.g. 10.99 => 10) and undercharges the customer.
+            'amount' => round((float)$order->getGrandTotal(), 0),
             'clientName' => $customerData['clientName'],
             'clientEmail' => $customerData['clientEmail'],
             'clientPhone' => $customerData['clientPhone'],
@@ -267,13 +273,21 @@ class Prontopaga
     }
 
     /**
-     * @param $order
-     * @param $transactionId
+     * @param Order $order
+     * @param string $transactionId
+     * @param array $pspData Amount/currency reported by Pronto Paga for reconciliation
      * @return bool
      */
-    public function invoice($order, $transactionId)
+    public function invoice($order, $transactionId, array $pspData = [])
     {
         if (!$order->canInvoice() || $order->hasInvoices()) {
+            return false;
+        }
+
+        // A1 - never invoice on an unverified amount: reconcile the amount/currency
+        // reported by Pronto Paga against the order total before capturing.
+        if (!$this->isAmountReconciled($order, $pspData)) {
+            $this->flagForReview($order, $pspData);
             return false;
         }
 
@@ -320,6 +334,78 @@ class Prontopaga
         }
 
         return true;
+    }
+
+    /**
+     * Reconcile the amount and currency reported by Pronto Paga against the order.
+     *
+     * The reported amount must equal the grand total that was sent when the payment
+     * was created (see getRequestData(), rounded to whole units). A missing or
+     * non-numeric amount, or a currency that does not match the order, is treated as
+     * a mismatch (fail closed) so an order is never invoiced on an unverified amount.
+     *
+     * @param Order $order
+     * @param array $pspData
+     * @return bool
+     */
+    private function isAmountReconciled($order, array $pspData): bool
+    {
+        if (!isset($pspData['amount']) || !is_numeric($pspData['amount'])) {
+            return false;
+        }
+
+        // Compare currency only when the PSP reports it; the order currency is the
+        // base used to build the amount sent on payment creation.
+        if (isset($pspData['currency'])
+            && strtoupper((string)$pspData['currency']) !== strtoupper((string)$order->getOrderCurrencyCode())
+        ) {
+            return false;
+        }
+
+        $expected = (int)round((float)$order->getGrandTotal(), 0);
+        $reported = (int)round((float)$pspData['amount'], 0);
+
+        return $expected === $reported;
+    }
+
+    /**
+     * Flag an order for manual review when the Pronto Paga amount/currency cannot be
+     * reconciled with the order total. The order is NOT invoiced and NOT cancelled;
+     * it is left in payment_review for an operator to inspect.
+     *
+     * @param Order $order
+     * @param array $pspData
+     * @return void
+     */
+    private function flagForReview($order, array $pspData): void
+    {
+        $reportedAmount = isset($pspData['amount']) ? (string)$pspData['amount'] : 'null';
+        $reportedCurrency = isset($pspData['currency']) ? (string)$pspData['currency'] : 'null';
+
+        $this->prontoPagaHelper->log([
+            'type' => 'error',
+            'message' => sprintf(
+                'A1 - Amount/currency mismatch for order %s. grand_total=%s %s, prontopaga=%s %s. '
+                . 'Held for manual review, NOT invoicing.',
+                (string)$order->getIncrementId(),
+                (string)(int)round((float)$order->getGrandTotal(), 0),
+                (string)$order->getOrderCurrencyCode(),
+                $reportedAmount,
+                $reportedCurrency
+            ),
+            'method' => __METHOD__
+        ]);
+
+        try {
+            $message = __(
+                'Pronto Paga reported an amount/currency that does not match the order total. '
+                . 'Held for manual review; the invoice was not generated.'
+            );
+            $order->addCommentToStatusHistory($message, Order::STATE_PAYMENT_REVIEW);
+            $this->orderRepository->save($order);
+        } catch (\Exception $e) {
+            $this->prontoPagaHelper->log(['type' => 'error', 'message' => $e->getMessage(), 'method' => __METHOD__]);
+        }
     }
 
     /**

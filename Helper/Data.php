@@ -1,4 +1,8 @@
 <?php
+/**
+ * @author Improntus Dev Team
+ * @copyright Copyright (c) 2026 Improntus (https://www.improntus.com/)
+ */
 
 namespace Improntus\ProntoPaga\Helper;
 
@@ -51,7 +55,25 @@ class Data extends AbstractHelper
     const XML_PATH_IMPRONTUS_PRONTOPAGO_PAYMENT_API_ENDPOINT = 'payment/prontopaga/endpoint';
     const XML_PATH_IMPRONTUS_PRONTOPAGO_PAYMENT_API_TOKEN = 'payment/prontopaga/token';
     const XML_PATH_IMPRONTUS_PRONTOPAGO_PAYMENT_SECRET_KEY = 'payment/prontopaga/secret_key';
+    const XML_PATH_IMPRONTUS_PRONTOPAGO_PAYMENT_DEBUG = 'payment/prontopaga/debug';
     const XML_PATH_IMPRONTUS_PRONTOPAGO_PAYMENT_LOGO = 'payment/prontopaga/logo';
+
+    /** Keys whose values are masked before being written to logs (PII) */
+    const PII_KEYS = [
+        'clientname',
+        'clientemail',
+        'clientphone',
+        'clientdocument',
+        'name',
+        'email',
+        'phone',
+        'document',
+        'documentnumber',
+        'document_number',
+        'firstname',
+        'lastname',
+        'taxvat'
+    ];
     const XML_PATH_IMPRONTUS_PRONTOPAGO_REFUND_ORDERS_ACTIVE = 'payment/prontopaga/refund_orders/active';
     const XML_PATH_IMPRONTUS_PRONTOPAGO_CANCEL_ORDERS_ACTIVE = 'payment/prontopaga/cancel_orders/active';
     const XML_PATH_IMPRONTUS_PRONTOPAGO_CANCEL_ORDERS_TIMEINTERVAL = 'payment/prontopaga/cancel_orders/timeinterval';
@@ -176,6 +198,48 @@ class Data extends AbstractHelper
     public function getSecretKey(): string
     {
         return $this->getConfigValue(self::XML_PATH_IMPRONTUS_PRONTOPAGO_PAYMENT_SECRET_KEY) ?? '';
+    }
+
+    /**
+     * Retrieve if verbose (debug) logging is enabled. Off by default.
+     *
+     * @return bool
+     */
+    public function isDebugEnabled(): bool
+    {
+        return (bool)$this->getConfigValue(self::XML_PATH_IMPRONTUS_PRONTOPAGO_PAYMENT_DEBUG);
+    }
+
+    /**
+     * Mask PII values (name/email/document/phone) before logging.
+     *
+     * Walks the payload recursively and replaces the value of any key listed in
+     * self::PII_KEYS with a fixed mask so callback/redirect payloads can be
+     * logged for debugging without leaking personal data.
+     *
+     * @param mixed $data
+     * @return mixed
+     */
+    public function maskPii($data)
+    {
+        if (!is_array($data)) {
+            return $data;
+        }
+
+        $masked = [];
+        foreach ($data as $key => $value) {
+            if (is_array($value)) {
+                $masked[$key] = $this->maskPii($value);
+            } elseif (in_array(strtolower((string)$key), self::PII_KEYS, true)
+                && $value !== '' && $value !== null
+            ) {
+                $masked[$key] = '***';
+            } else {
+                $masked[$key] = $value;
+            }
+        }
+
+        return $masked;
     }
 
     /**
@@ -338,6 +402,15 @@ class Data extends AbstractHelper
      */
     public function firmSecretKey(array $data): string
     {
+        // Fail closed: refuse to compute a signature when no secret is configured,
+        // otherwise the HMAC would be keyed on an empty string and forgeable.
+        $secretKey = $this->getSecretKey();
+        if ($secretKey === '') {
+            throw new \Magento\Framework\Exception\LocalizedException(
+                __('Pronto Paga secret key is not configured; refusing to compute signature.')
+            );
+        }
+
         $keys = array_keys($data);
         sort($keys);
         $toSign = '';
@@ -345,7 +418,7 @@ class Data extends AbstractHelper
             $toSign .= $key . $data[$key];
         }
 
-        return hash_hmac('sha256', $toSign, $this->getSecretKey());
+        return hash_hmac('sha256', $toSign, $secretKey);
     }
 
     /**
@@ -422,7 +495,10 @@ class Data extends AbstractHelper
      */
     public function validateSing(array $response): bool
     {
-        if (!isset($response['sign'])) {
+        // Fail closed: reject the callback when no secret is configured (empty
+        // secret => forgeable HMAC) or when the signature is missing, before
+        // computing/comparing anything.
+        if (!isset($response['sign']) || $this->getSecretKey() === '') {
             return false;
         }
 

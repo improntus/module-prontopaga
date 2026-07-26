@@ -70,6 +70,15 @@ See COPYING.txt for license details.
                     </depends>
                     <comment>Validate order on local/sandbox. For local environment or debug module, set option in Yes.</comment>
                 </field>
+                <field id="debug" translate="label" type="select" sortOrder="75" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
+                    <label>Debug Logging</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <config_path>payment/prontopaga/debug</config_path>
+                    <depends>
+                        <field id="active">1</field>
+                    </depends>
+                    <comment>Log callback/redirect payloads (with PII masked) for troubleshooting. Keep disabled in production.</comment>
+                </field>
                 <field id="document_field" translate="label" type="select" sortOrder="80" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
                     <label>Number document</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>

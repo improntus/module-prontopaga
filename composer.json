@@ -3,10 +3,25 @@
   "version": "1.0.4",
   "description": "Pronto Paga module for magento by Improntus",
   "type": "magento2-module",
-  "license": "GPL-3.0",
+  "license": "MIT",
   "authors": [
   ],
-  "require": {},
+  "require": {
+    "php": "~7.4.0||~8.1.0||~8.2.0||~8.3.0",
+    "magento/framework": ">=103.0.0",
+    "magento/module-sales": ">=103.0.0",
+    "magento/module-payment": ">=100.4.0",
+    "magento/module-checkout": ">=100.4.0",
+    "magento/module-config": ">=101.2.0",
+    "magento/module-store": ">=101.1.0",
+    "magento/module-backend": ">=102.0.0",
+    "magento/module-paypal": ">=101.0.0",
+    "magento/module-cron": ">=100.4.0",
+    "magento/module-webapi": ">=100.4.0",
+    "magento/module-ui": ">=101.2.0",
+    "magento/module-directory": ">=100.4.0",
+    "thecodingmachine/safe": "^1.3.3||^2.0"
+  },
   "autoload": {
     "files": [
       "registration.php"
