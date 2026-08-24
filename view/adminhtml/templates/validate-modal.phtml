@@ -5,6 +5,14 @@
  */
 
 /** @var \Magento\Backend\Block\Template $block */
+/** @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer */
+
+$validateUrl = json_encode($block->getUrl('improntus_prontopaga/transaction/validate'));
+$script = <<<SCRIPT
+require(['prototype'], function () {
+    window.validateUrl = {$validateUrl};
+});
+SCRIPT;
 ?>
 
 <div class="improntus-prontopaga modal validate" id="modal">
@@ -16,10 +24,4 @@
     </div>
 </div>
 
-<script type="text/javascript">
-    require([
-        "prototype"
-    ], function () {
-        window.validateUrl = '<?= /** @noEscape */ $block->getUrl('improntus_prontopaga/transaction/validate')?>';
-    });
-</script>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], $script, false) ?>

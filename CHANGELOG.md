@@ -1,5 +1,11 @@
 CHANGELOG
 ---------
+### 1.0.5 (2026-08-24)
+* Compatibility with Adobe Commerce and Magento Open Source 2.4.9
+* Fixed `etc/module.xml`: it declared a `schema_version` attribute that does not exist in `module.xsd`, so the file did not validate. The attribute was ignored at runtime and has been removed
+* Added the missing `cron_groups.xsd` schema declaration to `etc/cron_groups.xml`
+* Moved the inline `<script>` of `view/adminhtml/templates/validate-modal.phtml` to `SecureHtmlRenderer` for Content Security Policy compliance
+
 ### 1.0.4 (2025-07-16)
 * Compatibility with Adobe Commerce and Magento Open Source 2.4.8-p1
 

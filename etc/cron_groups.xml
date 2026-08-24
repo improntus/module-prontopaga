@@ -3,7 +3,8 @@
 Copyright © Improntus All rights reserved.
 See COPYING.txt for license details.
 -->
-<config>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/cron_groups.xsd">
     <group id="prontopaga">
         <!-- Frequency (in minutes) that schedules are written to the cron_schedule table -->
         <schedule_generate_every>1</schedule_generate_every>
