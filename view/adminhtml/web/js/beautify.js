@@ -10,7 +10,8 @@ define([
             $.each(config, (index, value) => {
                 const dataJson = JSON.stringify(value);
 
-                $(`.${index}`).html(`"${index}":` + beautify.js_beautify(dataJson, beautifyConfig));
+                // Use text() so stored payment payloads are never interpreted as HTML.
+                $(`.${index}`).text(`"${index}":` + beautify.js_beautify(dataJson, beautifyConfig));
             });
 
             $('.beauty').on('click', () => {

@@ -422,7 +422,12 @@ class Data extends AbstractHelper
      */
     public function validateSing(array $response): bool
     {
-        if (!isset($response['sign'])) {
+        if (!isset($response['sign']) || !is_string($response['sign'])) {
+            return false;
+        }
+
+        // An empty secret makes the HMAC forgeable, so never accept a request without one.
+        if ($this->getSecretKey() === '') {
             return false;
         }
 

@@ -104,8 +104,12 @@ class Validate extends Action
     private function updateTransaction($uid, $response)
     {
         $transaction = $this->transactionInterface->getByTransactionId($uid);
-        $response = $response['body'] ?? '';
-        $status = $responseBody['status'] ?? '';
+        if (!$transaction) {
+            return;
+        }
+
+        $responseBody = $response['body'] ?? [];
+        $status = is_array($responseBody) ? ($responseBody['status'] ?? '') : '';
         if ($status && $transaction->getStatus() !== ProntoPagaHelper::STATUS_REFUNDED) {
             $transaction->setStatus($status)->save();
         }

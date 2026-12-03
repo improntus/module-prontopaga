@@ -108,14 +108,14 @@ class Callback implements CallbackInterface
             ), 'method' => __METHOD__
         ]);
 
-        /** @var Order $order */
-        $order = $this->getOrder($bodyParams['order']);
-
+        // Reject unsigned or tampered requests before loading or persisting anything.
         if (!$this->prontoPagaHelper->validateSing($bodyParams)) {
-            $this->prontoPaga->persistTransaction($order, ['body' => $bodyParams], 'pending');
             $this->prontoPagaHelper->log(['type' => 'warning', 'message' => 'Unrecognized request.', 'method' => __METHOD__]);
             return false;
         }
+
+        /** @var Order $order */
+        $order = $this->getOrder($bodyParams['order']);
 
         if ($ref === ProntoPagaHelper::STEP_REFUND) {
             $this->prontoPaga->persistTransaction($order, ['body' =>  $bodyParams], ProntoPagaHelper::STATUS_REFUNDED);

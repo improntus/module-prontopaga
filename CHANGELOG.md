@@ -1,5 +1,11 @@
 CHANGELOG
 ---------
+### 1.0.6 (2026-12-03)
+* Security: `Model/Callback.php` now rejects requests with an invalid signature before loading the order. Previously, an unsigned request to the anonymous `/V1/prontopaga/callback` endpoint overwrote the order's transaction `transaction_id`, `status` and `request_response`
+* Security: `Helper\Data::validateSing()` rejects requests when `sign` is not a string or when the secret key is not configured, since an empty secret makes the HMAC signature forgeable
+* Security: fixed stored XSS in the admin transaction detail page. `view/adminhtml/templates/detail.phtml` re-encodes `request_body` and `request_response` with `JSON_HEX_*` flags, and `view/adminhtml/web/js/beautify.js` renders them with `text()` instead of `html()`
+* Fixed `Controller/Adminhtml/Transaction/Validate.php`: the status update read an undefined `$responseBody` variable, so validating a transaction from the admin grid never updated its status. It now also skips the update when the transaction does not exist
+
 ### 1.0.5 (2026-08-24)
 * Compatibility with Adobe Commerce and Magento Open Source 2.4.9
 * Fixed `etc/module.xml`: it declared a `schema_version` attribute that does not exist in `module.xsd`, so the file did not validate. The attribute was ignored at runtime and has been removed

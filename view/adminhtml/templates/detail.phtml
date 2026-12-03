@@ -72,8 +72,14 @@ $transaction = $viewModel->getTransactionData();
     {
         "*": {
             "Improntus_ProntoPaga/js/beautify" : {
-                "request-body": <?= /* @noEscape */ $transaction->getRequestBody() ?>,
-                "request-response": <?= /* @noEscape */ $transaction->getRequestResponse() ?>
+                "request-body": <?= /* @noEscape */ json_encode(
+                    json_decode((string) $transaction->getRequestBody(), true),
+                    JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+                ) ?>,
+                "request-response": <?= /* @noEscape */ json_encode(
+                    json_decode((string) $transaction->getRequestResponse(), true),
+                    JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+                ) ?>
             }
         }
     }
